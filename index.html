@@ -123,8 +123,11 @@
               <h2 class="quest-title" id="questTitle">Квест: 30 рилсов</h2>
               <p class="quest-sub">Нажми на квадратик, чтобы отметить съёмку, записать тему и карту серии</p>
             </div>
-            <div class="quest-progress-text">
-              <strong id="questDoneCount">0</strong><span class="muted"> / <span id="questTotalCount">30</span></span>
+            <div class="quest-header-right">
+              <button type="button" class="btn btn-idea" id="openIdeaBtn">🎲 Идея для Reels</button>
+              <div class="quest-progress-text">
+                <strong id="questDoneCount">0</strong><span class="muted"> / <span id="questTotalCount">30</span></span>
+              </div>
             </div>
           </div>
 
@@ -507,6 +510,51 @@
       <div class="modal-footer">
         <button class="btn btn-ghost" id="closeVideoModalBtn2">Отмена</button>
         <button class="btn btn-gold" id="saveVideoModalBtn">Сохранить квадратик</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Random Reels Idea Generator -->
+  <div class="modal-backdrop" id="ideaModalBackdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="ideaModalTitle">
+      <div class="modal-header">
+        <div>
+          <span class="eyebrow">ГЕНЕРАТОР ПОД ТЕБЯ</span>
+          <h2 class="modal-title" id="ideaModalTitle">🎲 Идея для Reels</h2>
+        </div>
+        <button class="icon-btn" id="closeIdeaModalBtn" aria-label="Закрыть">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="idea-filters" id="ideaFilters">
+          <button type="button" class="idea-chip active" data-cat="all">Все</button>
+          <button type="button" class="idea-chip" data-cat="discipline">Дисциплина</button>
+          <button type="button" class="idea-chip" data-cat="europe">Европа</button>
+          <button type="button" class="idea-chip" data-cat="ai">ИИ / Вайб-кодинг</button>
+          <button type="button" class="idea-chip" data-cat="sport">Спорт</button>
+          <button type="button" class="idea-chip" data-cat="brand">Бренд и рост</button>
+          <button type="button" class="idea-chip" data-cat="views">Взгляды / Жиза</button>
+        </div>
+
+        <div class="idea-card" id="ideaCard">
+          <div class="idea-meta-row">
+            <span class="idea-tag" id="ideaTag">Дисциплина</span>
+            <span class="idea-loc" id="ideaLocation">📍 На улице</span>
+            <span class="idea-dur" id="ideaDuration">⏱ 60–90 сек</span>
+          </div>
+          <h3 class="idea-title" id="ideaTitle">—</h3>
+          <div class="idea-hook-box">
+            <span class="idea-box-label">⚡ Хук (первые 3 секунды)</span>
+            <p id="ideaHook">—</p>
+          </div>
+          <div class="idea-outline-box">
+            <span class="idea-box-label">🎬 Как снять (60 сек — 2–3 мин)</span>
+            <ol id="ideaOutline"></ol>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" id="nextIdeaBtn">🎲 Другая идея</button>
+        <button class="btn btn-gold" id="useIdeaBtn">Вставить в следующий квадратик</button>
       </div>
     </div>
   </div>
