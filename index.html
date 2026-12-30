@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>6 Месяцев — Игра и трекер блога</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Bar matching Screenshot 2 -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="sprint-switcher" id="sprintSwitcher">
+          <button class="sprint-pill active" data-sprint="1">РЫВОК 1</button>
+          <button class="sprint-pill" data-sprint="2">РЫВОК 2</button>
+          <button class="sprint-pill" data-sprint="3">РЫВОК 3</button>
+        </div>
+        <div class="topbar-title-wrap">
+          <span class="topbar-title" id="topbarTitle">Блог · 30 рилсов за 60 дней</span>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <div class="day-counter" id="dayCounter">День 1 из 60</div>
+        <div class="duration-badge">2 месяца</div>
+        <button class="icon-btn" id="openSettingsBtn" title="Настройки рывка и резервная копия">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <nav class="nav-tabs" id="navTabs">
+      <button class="nav-tab active" data-tab="game">
+        <span class="tab-icon">🎮</span> Игра
+      </button>
+      <button class="nav-tab" data-tab="plan">
+        <span class="tab-icon">🗺</span> План и сценарии
+      </button>
+      <button class="nav-tab" data-tab="env">
+        <span class="tab-icon">🛡</span> Среда и спорт
+      </button>
+      <button class="nav-tab" data-tab="weekly">
+        <span class="tab-icon">📋</span> Итог недели
+      </button>
+      <button class="nav-tab" data-tab="calendar">
+        <span class="tab-icon">📅</span> Календарь и напоминалки
+      </button>
+    </nav>
+
+    <!-- TAB 1: GAME BOARD (Faithful to Screenshot 2) -->
+    <main class="tab-panel active" id="tab-game">
+      <div class="game-grid">
+        <!-- Left Panel: HERO -->
+        <aside class="card hero-card">
+          <div class="card-header-row">
+            <span class="eyebrow">ГЕРОЙ</span>
+            <span class="rank-badge" id="heroRank">НОВИЧОК</span>
+          </div>
+
+          <div class="avatar-stage">
+            <div class="avatar-glow" id="avatarGlow"></div>
+            <svg id="heroAvatarSvg" viewBox="0 0 160 210" class="hero-svg" aria-label="Персонаж героя"></svg>
+          </div>
+
+          <div class="level-block">
+            <div class="level-row">
+              <span class="level-label">Левел <strong id="heroLevelNum">1</strong></span>
+              <div class="level-pips" id="levelPips"></div>
+            </div>
+            <div class="xp-bar-track">
+              <div class="xp-bar-fill" id="xpBarFill" style="width: 0%"></div>
+            </div>
+            <div class="xp-caption">
+              <span id="xpValueText">0 / 300 XP</span>
+              <span class="muted">опыт за каждый рилс</span>
+            </div>
+          </div>
+
+          <div class="streak-box" id="streakBox">
+            <div class="streak-main">
+              <span class="streak-flame">🔥</span>
+              <div>
+                <div class="streak-title" id="streakCountText">Серия: 0 дней</div>
+                <div class="streak-rule" id="streakRuleText">Правило: не пропускать 2 дня подряд</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="mini-decisions">
+            <div class="mini-decision-item">
+              <span class="dot dot-gold"></span>
+              <div>
+                <div class="mini-label">Главная сфера</div>
+                <div class="mini-val" id="miniMainGoal">Блог (личный бренд)</div>
+              </div>
+            </div>
+            <div class="mini-decision-item">
+              <span class="dot dot-green"></span>
+              <div>
+                <div class="mini-label">Вторая (фоном)</div>
+                <div class="mini-val" id="miniSideGoal">Тренировки 3× в неделю</div>
+              </div>
+            </div>
+            <div class="mini-decision-item">
+              <span class="dot dot-rose"></span>
+              <div>
+                <div class="mini-label">Убираю из жизни</div>
+                <div class="mini-val" id="miniRemoveGoal">Залипание в рилсах</div>
+              </div>
+            </div>
+          </div>
+        </aside>
+
+        <!-- Center Panel: QUEST GRID -->
+        <section class="card quest-card">
+          <div class="quest-header">
+            <div>
+              <h2 class="quest-title" id="questTitle">Квест: 30 рилсов</h2>
+              <p class="quest-sub">Нажми на квадратик, чтобы отметить съёмку, записать тему и карту серии</p>
+            </div>
+            <div class="quest-progress-text">
+              <strong id="questDoneCount">0</strong><span class="muted"> / <span id="questTotalCount">30</span></span>
+            </div>
+          </div>
+
+          <div class="squares-grid" id="squaresGrid"></div>
+
+          <!-- Daily Schedule Blocks inside Game screen -->
+          <div class="today-blocks">
+            <div class="today-blocks-header">
+              <div>
+                <h3 class="section-mini-title">Блоки дня — <span id="todayDateLabel">сегодня</span></h3>
+                <span class="muted small">Без жёсткого поминутного контроля — только главные окна дня</span>
+              </div>
+              <span class="daily-xp-pill">+15 XP за блок</span>
+            </div>
+            <div class="blocks-list" id="dailyBlocksList"></div>
+          </div>
+        </section>
+
+        <!-- Right Panel: AWARDS -->
+        <aside class="card awards-card">
+          <div class="card-header-row">
+            <span class="eyebrow">НАГРАДЫ</span>
+            <span class="muted small" id="awardsCountText">0 / 7</span>
+          </div>
+          <div class="awards-list" id="awardsList"></div>
+
+          <div class="pit-card">
+            <div class="pit-title">⚠️ Яма 3-й недели</div>
+            <p class="pit-text" id="pitText">
+              Больше трети людей сливаются на 3-й неделе не потому что решили бросить, а просто забывают. Твоя цель — пройти день 21.
+            </p>
+            <div class="pit-bar-track">
+              <div class="pit-bar-fill" id="pitBarFill" style="width: 0%"></div>
+            </div>
+            <div class="pit-bar-labels">
+              <span>День 1</span>
+              <span id="pitDayLabel">0 / 21</span>
+              <span>Привычка</span>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </main>
+
+    <!-- TAB 2: PLAN & SCRIPT MAP (Steps 1, 2, 3 + Screenshot 1 & 4) -->
+    <section class="tab-panel" id="tab-plan">
+      <div class="two-col-layout">
+        <!-- Sprint 3 Decisions Card (Screenshot 4) -->
+        <div class="card">
+          <div class="card-header-row">
+            <div>
+              <span class="eyebrow">ШАГ 1 · ТРИ РЕШЕНИЯ</span>
+              <h2 class="card-title" id="planSprintHeading">Первый рывок · 2 месяца</h2>
+            </div>
+            <div class="date-pill" id="planDateRange">01.01.2027 → 02.03.2027</div>
+          </div>
+
+          <form class="form-stack" id="sprintDecisionsForm">
+            <label class="field">
+              <span class="field-num gold">1</span> Главная сфера (сюда основная энергия)
+              <input type="text" id="inputMainGoal" placeholder="Например: Блог — личный бренд, 30 рилсов" />
+            </label>
+            <label class="field">
+              <span class="field-num green">2</span> Вторая сфера (фоном, без больших ожиданий)
+              <input type="text" id="inputSideGoal" placeholder="Например: Тренировки 3 раза в неделю" />
+            </label>
+            <label class="field">
+              <span class="field-num rose">3</span> Убираю из жизни (ровно одну вещь)
+              <input type="text" id="inputRemoveGoal" placeholder="Например: Залипание в рилсах / TikTok" />
+            </label>
+
+            <div class="field-row">
+              <label class="field">
+                Дата старта рывка
+                <input type="date" id="inputStartDate" />
+              </label>
+              <label class="field">
+                Сколько видео в квесте
+                <select id="inputTargetCount">
+                  <option value="20">20 видео (3 раза в неделю)</option>
+                  <option value="30">30 рилсов (раз в 2 дня)</option>
+                  <option value="40">40 видео (4–5 в неделю)</option>
+                  <option value="60">60 рилсов (каждый день)</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="point-ab-grid">
+              <label class="field">
+                Точка А (где я сейчас цифрами)
+                <textarea id="inputPointA" rows="3" placeholder="Подписчики, видео в неделю, вес/тренировки, уверенность в кадре..."></textarea>
+              </label>
+              <label class="field">
+                Точка Б (к чему иду через 2 месяца)
+                <textarea id="inputPointB" rows="3" placeholder="30 снятых видео, стабильный ритм, первые 1000+ подписчиков, привычка тренироваться..."></textarea>
+              </label>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-gold">Сохранить план рывка</button>
+              <span class="save-hint" id="planSavedHint"></span>
+            </div>
+          </form>
+        </div>
+
+        <!-- Daily Architecture (Step 3) -->
+        <div class="card">
+          <span class="eyebrow">ШАГ 3 · ВШИТЬ В ЖИЗНЬ</span>
+          <h2 class="card-title">Архитектура твоего дня</h2>
+          <p class="muted small">Расписание блоками — не по минутам. Внутри блока ты свободен, главное делать то, что стоит в нём.</p>
+
+          <div class="schedule-timeline" id="scheduleTimeline"></div>
+
+          <div class="divider"></div>
+
+          <span class="eyebrow">БАНК ИДЕЙ И КАРТЫ СЕРИЙ</span>
+          <h3 class="card-subtitle">Быстрый список твоих видео</h3>
+          <div class="video-list-table" id="videoListTable"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: ENVIRONMENT & WORKOUTS (Step 5) -->
+    <section class="tab-panel" id="tab-env">
+      <div class="two-col-layout">
+        <!-- 4 Pillars of Environment -->
+        <div class="card">
+          <span class="eyebrow">ШАГ 5 · СОБРАТЬ СРЕДУ</span>
+          <h2 class="card-title">4 опоры, которые тянут без силы воли</h2>
+          <p class="muted small">На одной силе воли полгода никто не проедет. Настрой среду один раз — и она работает на тебя.</p>
+
+          <div class="pillars-grid" id="pillarsGrid"></div>
+          <div class="form-actions" style="margin-top: 16px;">
+            <button class="btn btn-gold" id="saveEnvBtn">Сохранить среду</button>
+            <span class="save-hint" id="envSavedHint"></span>
+          </div>
+        </div>
+
+        <!-- Workouts (Secondary Sphere) & Removed Habit Tracker -->
+        <div class="side-stack">
+          <div class="card">
+            <div class="card-header-row">
+              <div>
+                <span class="eyebrow">ВТОРАЯ СФЕРА · ФОН</span>
+                <h2 class="card-title">Тренировки</h2>
+              </div>
+              <div class="workout-counter-badge" id="workoutTotalBadge">0 тренировок</div>
+            </div>
+            <p class="muted small">Без давления и перфекционизма. Цель — держать фоновый ритм (~3 раза в неделю). Каждая тренировка даёт <strong>+30 XP</strong>.</p>
+            <div class="workout-controls">
+              <input type="text" id="workoutNoteInput" placeholder="Тип (зал, турник, бег, дома...)" />
+              <button class="btn btn-green" id="addWorkoutBtn">+ Отметить тренировку</button>
+            </div>
+            <div class="workout-history" id="workoutHistory"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header-row">
+              <div>
+                <span class="eyebrow">УБИРАЮ ИЗ ЖИЗНИ</span>
+                <h2 class="card-title" id="detoxTitle">Залипание в рилсах</h2>
+              </div>
+              <div class="detox-days-badge" id="detoxDaysBadge">0 дн.</div>
+            </div>
+            <p class="muted small">Фокус на одном ограничении — пока не станет привычкой. Не трать силу воли на 5 запретов сразу.</p>
+            <div class="detox-actions">
+              <button class="btn btn-gold" id="detoxCleanDayBtn">Сегодня прошёл чисто (+20 XP)</button>
+              <button class="btn btn-ghost" id="detoxResetBtn">Был срыв — начать отсчёт</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: WEEKLY REVIEW (Step 6 · Screenshot 3) -->
+    <section class="tab-panel" id="tab-weekly">
+      <div class="weekly-wrapper">
+        <div class="card weekly-card">
+          <div class="weekly-header">
+            <div>
+              <h2 class="weekly-title">Итог недели</h2>
+              <p class="muted small" id="weeklyRangeLabel">Текущая неделя (пн — вс)</p>
+            </div>
+            <div class="weekly-badges">
+              <span class="pill-light">воскресенье</span>
+              <span class="pill-gold">10 минут</span>
+            </div>
+          </div>
+
+          <div class="weekly-row-box">
+            <div class="weekly-row-meta">
+              <strong>Квадратики</strong>
+              <span class="muted small">пн — вс (нажми, чтобы переключить)</span>
+            </div>
+            <div class="week-squares" id="weekSquares"></div>
+          </div>
+
+          <div class="weekly-row-box">
+            <label class="weekly-label">
+              <strong>Что мешало</strong>
+              <textarea id="weeklyBlocker" rows="3" placeholder="Например: отвлекался на телефон после обеда, поздно лёг во вторник..."></textarea>
+            </label>
+          </div>
+
+          <div class="weekly-row-box weekly-accent-box">
+            <label class="weekly-label">
+              <strong>Что меняю</strong>
+              <span class="muted small">одно — на следующей неделе</span>
+              <input type="text" id="weeklyChange" placeholder="Например: с вечера готовлю тему и ставлю телефон в авиарежим на 13:00–15:00" />
+            </label>
+          </div>
+
+          <div class="weekly-row-box">
+            <label class="weekly-label">
+              <strong>Человек, перед которым отчитываюсь</strong>
+              <input type="text" id="accountabilityPerson" placeholder="Имя друга / наставника / коллеги" />
+            </label>
+          </div>
+
+          <div class="weekly-actions">
+            <button class="btn btn-gold" id="saveWeeklyBtn">Сохранить отчёт (+50 XP)</button>
+            <button class="btn btn-secondary" id="copyWeeklyReportBtn">Скопировать отчёт для отправки</button>
+            <span class="save-hint" id="weeklySavedHint"></span>
+          </div>
+        </div>
+
+        <div class="card weekly-history-card">
+          <span class="eyebrow">АРХИВ ОТЧЁТОВ</span>
+          <h3 class="card-subtitle">Предыдущие недели</h3>
+          <div id="weeklyHistoryList" class="weekly-history-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: CALENDAR & REMINDERS (Google Calendar / Apple Calendar / Mail) -->
+    <section class="tab-panel" id="tab-calendar">
+      <div class="two-col-layout">
+        <div class="card">
+          <span class="eyebrow">НАПОМИНАНИЯ В КАЛЕНДАРЬ И НА ПОЧТУ</span>
+          <h2 class="card-title">Синхронизация с Google / Apple Календарём</h2>
+          <p class="muted small">
+            Чтобы не забыть в «тот самый вторник на 3-й неделе», добавь свои блоки прямо в календарь с push-уведомлениями и напоминаниями на почту (Mail/Gmail).
+          </p>
+
+          <div class="cal-settings-grid">
+            <label class="field">
+              Утреннее изучение (старт — финиш)
+              <div class="time-pair">
+                <input type="time" id="calStudyStart" value="09:00" />
+                <span>—</span>
+                <input type="time" id="calStudyEnd" value="10:00" />
+              </div>
+            </label>
+            <label class="field">
+              Дневной блок съёмки
+              <div class="time-pair">
+                <input type="time" id="calShootStart" value="13:00" />
+                <span>—</span>
+                <input type="time" id="calShootEnd" value="19:00" />
+              </div>
+            </label>
+            <label class="field">
+              Дедлайн монтажа (самостоятельно или ИИ)
+              <input type="time" id="calEditDeadline" value="20:30" />
+            </label>
+            <label class="field">
+              Воскресный отчёт (10 мин)
+              <input type="time" id="calReviewTime" value="19:00" />
+            </label>
+          </div>
+
+          <div class="field" style="margin-top: 14px;">
+            <span>Дни съёмок блога</span>
+            <div class="weekday-chips" id="shootDaysChips">
+              <button type="button" class="day-chip" data-day="1">Пн</button>
+              <button type="button" class="day-chip active" data-day="2">Вт</button>
+              <button type="button" class="day-chip" data-day="3">Ср</button>
+              <button type="button" class="day-chip active" data-day="4">Чт</button>
+              <button type="button" class="day-chip" data-day="5">Пт</button>
+              <button type="button" class="day-chip active" data-day="6">Сб</button>
+              <button type="button" class="day-chip" data-day="7">Вс</button>
+            </div>
+          </div>
+
+          <div class="cal-actions">
+            <button class="btn btn-gold" id="downloadIcsBtn">⬇ Скачать .ics для Календаря (60 дней)</button>
+            <button class="btn btn-secondary" id="downloadWeeklyMailBtn">✉️ Скачать напоминание для Mail (.ics)</button>
+          </div>
+
+          <div class="cal-help-box">
+            <strong>Как включить напоминания на телефон и почту:</strong>
+            <ol>
+              <li>Нажми <em>«Скачать .ics»</em> — файл откроется в <strong>Apple Календаре</strong> или загрузи его в <strong>Google Calendar</strong> (Настройки → Импорт и экспорт).</li>
+              <li>В каждом событии уже вшиты уведомления (за 15 минут до блока).</li>
+              <li>В Google Calendar в разделе настроек уведомлений можно включить отправку писем на <strong>Gmail / Mail</strong>.</li>
+            </ol>
+          </div>
+        </div>
+
+        <div class="card">
+          <span class="eyebrow">В ОДИН КЛИК</span>
+          <h2 class="card-title">Быстрые ссылки в Google Календарь</h2>
+          <p class="muted small">Нажми, чтобы сразу открыть предзаполненное повторяющееся событие в Google Календаре.</p>
+          <div class="gcal-links" id="gcalLinksContainer"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- MODAL: Video Square Detail & Script Map (Screenshot 1) -->
+  <div class="modal-backdrop" id="videoModalBackdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="videoModalTitle">
+      <div class="modal-header">
+        <div>
+          <span class="eyebrow" id="videoModalBadge">РИЛС #1</span>
+          <h2 class="modal-title" id="videoModalTitle">Карточка видео и Карта серии</h2>
+        </div>
+        <button class="icon-btn" id="closeVideoModalBtn" aria-label="Закрыть">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="completion-toggle-row">
+          <label class="big-check">
+            <input type="checkbox" id="modalDoneCheckbox" />
+            <span class="big-check-box"></span>
+            <span class="big-check-label">Выполнено (снято и готово) — зажечь квадратик!</span>
+          </label>
+          <input type="date" id="modalDoneDate" class="date-input-compact" />
+        </div>
+
+        <div class="field-row">
+          <label class="field">
+            Статус
+            <select id="modalStatus">
+              <option value="idea">💡 Идея</option>
+              <option value="script">✍️ Сценарий готов</option>
+              <option value="filmed">🎥 Снято</option>
+              <option value="editing">🤖 Монтаж (сам / ИИ)</option>
+              <option value="published">✅ Опубликовано</option>
+            </select>
+          </label>
+          <label class="field">
+            Рубрика / формат
+            <select id="modalFormat">
+              <option value="reels">Reels / Shorts / TikTok</option>
+              <option value="youtube">YouTube (длинное)</option>
+              <option value="ai">ИИ / Вайб-кодинг</option>
+              <option value="sport">Спорт / Дисциплина</option>
+              <option value="brand">Личный бренд / Мысли</option>
+            </select>
+          </label>
+        </div>
+
+        <label class="field">
+          Тема / Заголовок видео
+          <input type="text" id="modalTitle" placeholder="О чём это видео? Например: Как я вернулся к блогу через игру на 60 дней" />
+        </label>
+
+        <label class="field">
+          Ссылка на опубликованное видео (необязательно)
+          <input type="url" id="modalUrl" placeholder="https://instagram.com/reel/..." />
+        </label>
+
+        <!-- Script Map inspired by Screenshot 1 -->
+        <div class="script-map-box">
+          <div class="script-map-header">
+            <span class="notion-pill">Сценарий · Карта серии</span>
+            <button type="button" class="btn btn-xs btn-ghost" id="fillTemplateScriptBtn">Подставить шаблон</button>
+          </div>
+          <div class="script-table" id="modalScriptTable"></div>
+          <button type="button" class="btn btn-xs btn-ghost" id="addScriptRowBtn" style="margin-top: 8px;">+ Добавить блок сценария</button>
+        </div>
+
+        <label class="field">
+          Заметки (свет, ракурс, промпты для ИИ-монтажа, выводы)
+          <textarea id="modalNotes" rows="3" placeholder="Любые заметки по съёмке или монтажу..."></textarea>
+        </label>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn btn-ghost" id="closeVideoModalBtn2">Отмена</button>
+        <button class="btn btn-gold" id="saveVideoModalBtn">Сохранить квадратик</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Settings & Backup -->
+  <div class="modal-backdrop" id="settingsModalBackdrop" hidden>
+    <div class="modal modal-sm" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <div>
+          <span class="eyebrow">НАСТРОЙКИ</span>
+          <h2 class="modal-title">Управление данными</h2>
+        </div>
+        <button class="icon-btn" id="closeSettingsModalBtn">✕</button>
+      </div>
+      <div class="modal-body">
+        <label class="switch-row">
+          <span>Звук награды при закрытии квадратика</span>
+          <input type="checkbox" id="soundToggle" checked />
+        </label>
+        <div class="divider"></div>
+        <p class="muted small">Весь прогресс автоматически сохраняется в браузере. Ты можешь сделать резервную копию в JSON-файл.</p>
+        <div class="backup-actions">
+          <button class="btn btn-secondary" id="exportJsonBtn">Экспорт JSON</button>
+          <label class="btn btn-secondary file-label">
+            Импорт JSON
+            <input type="file" id="importJsonInput" accept="application/json" hidden />
+          </label>
+        </div>
+        <div class="divider"></div>
+        <button class="btn btn-danger-outline" id="resetAllBtn">Сбросить весь прогресс</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toastContainer"></div>
+  <!-- Confetti Canvas -->
+  <canvas id="confettiCanvas" class="confetti-canvas"></canvas>
+
+  <script src="app.js"></script>
+</body>
+</html>
