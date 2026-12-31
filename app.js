@@ -293,9 +293,42 @@
         info: 'Каналы по личному бренду, новостям ИИ и вайб-кодингу.'
       },
       weeklyReports: [], // [{ weekStart, weekSquares: [bool x7], blocker, change, partner, savedAt }]
-      accountabilityPerson: ''
+      accountabilityPerson: '',
+      shieldDates: [],   // ['YYYY-MM-DD'] — Winterdienst 20–24ч
+      recoverDates: [],  // ['YYYY-MM-DD'] — Восстановление
+      dayModes: {},      // { 'YYYY-MM-DD': 'normal' | 'winter' | 'recover' }
+      historyLog: [],    // [{ date, type: 'winter'|'recover'|'note', text }]
+      checkpoints: {},   // { '1': { difficulties, changes }, '7': ..., '21': ... }
+      ticktickTasks: []  // [{ id, title, done, mode }]
     };
   }
+
+  const CHECKPOINTS_DEF = [
+    { day: 1,  x: 58,  y: 286, label: 'Старт · 1д',     side: 'right', title: 'Старт пути (День 1)' },
+    { day: 7,  x: 184, y: 244, label: 'Неделя 1 · 7д',  side: 'left',  title: 'Первая неделя (День 7)' },
+    { day: 14, x: 76,  y: 198, label: 'День 14',        side: 'right', title: 'Две недели в ритме (День 14)' },
+    { day: 21, x: 180, y: 152, label: '⚠ Яма · 21д',    side: 'left',  title: 'Яма 3-й недели (День 21)', danger: true },
+    { day: 30, x: 76,  y: 108, label: 'Половина · 30д', side: 'right', title: 'Половина рывка (День 30)' },
+    { day: 45, x: 180, y: 64,  label: 'День 45',        side: 'left',  title: 'Финишная прямая (День 45)' },
+    { day: 60, x: 130, y: 26,  label: '🏆 Финал · 60д', side: 'right', title: 'Финал рывка (День 60)' }
+  ];
+
+  const DEFAULT_TT_BY_MODE = {
+    normal: [
+      { id: 'def_n1', title: '09:00 Изучение (бренд, ИИ, книги)', done: false, mode: 'normal' },
+      { id: 'def_n2', title: '13:00 Снять Reels (60 сек – 2–3 мин)', done: false, mode: 'normal' },
+      { id: 'def_n3', title: 'до 21:00 Монтаж (сам или через ИИ)', done: false, mode: 'normal' }
+    ],
+    winter: [
+      { id: 'def_w1', title: '❄️ Смена Winterdienst (20–24 ч)', done: false, mode: 'winter' },
+      { id: 'def_w2', title: '🛡️ Reels перенесён на завтра', done: true, mode: 'winter' },
+      { id: 'def_w3', title: 'Вода, тепло, сон после смены', done: false, mode: 'winter' }
+    ],
+    recover: [
+      { id: 'def_r1', title: 'Выспаться и восстановить силы', done: false, mode: 'recover' },
+      { id: 'def_r2', title: '15 мин прогулка / 1 идея голосом', done: false, mode: 'recover' }
+    ]
+  };
 
   function createDefaultState() {
     return {
@@ -320,6 +353,7 @@
 
   let state = loadState();
   let editingVideoIndex = null;
+  let editingCheckpointDay = null;
   let lastUnlockedAwards = new Set();
 
   function loadState() {
@@ -365,7 +399,9 @@
     const workoutsCount = (sprint.workouts || []).length;
     const detoxCount = (sprint.detoxCleanDates || []).length;
     const weeklyCount = (sprint.weeklyReports || []).length;
-    return doneVideos * XP_VIDEO + blocksCount * XP_BLOCK + workoutsCount * XP_WORKOUT + detoxCount * XP_DETOX + weeklyCount * XP_WEEKLY;
+    const winterCount = (sprint.shieldDates || []).length;
+    const recoverCount = (sprint.recoverDates || []).length;
+    return doneVideos * XP_VIDEO + blocksCount * XP_BLOCK + workoutsCount * XP_WORKOUT + detoxCount * XP_DETOX + weeklyCount * XP_WEEKLY + winterCount * 25 + recoverCount * 40;
   }
 
   function getActiveDates(sprint) {
@@ -376,7 +412,14 @@
     });
     (sprint.workouts || []).forEach(w => set.add(w.date));
     (sprint.detoxCleanDates || []).forEach(d => set.add(d));
+    (sprint.shieldDates || []).forEach(d => set.add(d));
+    (sprint.recoverDates || []).forEach(d => set.add(d));
     return set;
+  }
+
+  function getTodayMode(sprint) {
+    const today = isoToday();
+    return (sprint.dayModes && sprint.dayModes[today]) || 'normal';
   }
 
   function calculateStreak(sprint) {
@@ -555,9 +598,225 @@
     `;
   }
 
+  /* Interactive Winding Journey Map («Путник» — replaces static character!) */
+  function renderJourneyMap(sprint, sprintDay, mode) {
+    const svg = document.getElementById('journeyMapSvg');
+    const stage = document.getElementById('mapStage');
+    const snow = document.getElementById('mapSnowLayer');
+    const pill = document.getElementById('mapCurrentDayPill');
+    if (!svg) return;
+
+    const currentDay = sprintDay.upcoming ? 1 : sprintDay.day;
+    pill.textContent = sprintDay.upcoming
+      ? `Старт скоро · Д1`
+      : `День ${currentDay} / 60`;
+
+    stage.classList.toggle('winter-mode', mode === 'winter');
+    if (snow) snow.hidden = mode !== 'winter';
+
+    // Winding road path passing exactly through all 7 checkpoints
+    const fullPath = 'M 58 286 C 125 276, 178 262, 184 244 C 190 222, 82 220, 76 198 C 70 176, 174 174, 180 152 C 186 130, 82 130, 76 108 C 70 86, 174 84, 180 64 C 184 48, 156 36, 130 26';
+
+    // Find active segment point along checkpoints based on day progress
+    const checkpoints = CHECKPOINTS_DEF;
+    let markerX = checkpoints[0].x;
+    let markerY = checkpoints[0].y;
+    for (let i = 0; i < checkpoints.length - 1; i++) {
+      const a = checkpoints[i];
+      const b = checkpoints[i + 1];
+      if (currentDay >= a.day && currentDay <= b.day) {
+        const frac = (currentDay - a.day) / Math.max(1, b.day - a.day);
+        markerX = a.x + (b.x - a.x) * frac;
+        markerY = a.y + (b.y - a.y) * frac;
+        break;
+      }
+      if (currentDay > b.day) {
+        markerX = b.x;
+        markerY = b.y;
+      }
+    }
+
+    // Approximate golden progress stroke using dasharray ratio
+    const progressRatio = Math.max(0.03, Math.min(1, (currentDay - 1) / 59));
+    const totalLen = 690;
+    const dashDone = Math.round(totalLen * progressRatio);
+
+    const cpSvg = checkpoints.map(cp => {
+      const passed = !sprintDay.upcoming && currentDay >= cp.day;
+      const hasNote = sprint.checkpoints && sprint.checkpoints[cp.day] &&
+        (sprint.checkpoints[cp.day].difficulties || sprint.checkpoints[cp.day].changes);
+      const stroke = cp.danger ? '#f43f5e' : (passed ? '#fbbf24' : '#64748b');
+      const fill = passed ? (cp.danger ? '#fbbf24' : '#fbbf24') : '#121722';
+      const labelX = cp.side === 'right' ? cp.x + 17 : cp.x - 17;
+      const anchor = cp.side === 'right' ? 'start' : 'end';
+      const labelColor = cp.danger ? '#fda4af' : (passed ? '#fef3c7' : '#94a3b8');
+
+      return `
+        <g class="cp-node" data-day="${cp.day}" role="button" tabindex="0" aria-label="${cp.title}">
+          <circle class="cp-circle" cx="${cp.x}" cy="${cp.y}" r="${cp.day === 60 ? 10 : 8}" fill="${fill}" stroke="${stroke}" stroke-width="2.5" />
+          ${hasNote ? `<circle cx="${cp.x}" cy="${cp.y}" r="3" fill="#111827" />` : ''}
+          <text x="${labelX}" y="${cp.y + 4}" text-anchor="${anchor}" fill="${labelColor}" font-size="11.5" font-weight="${passed || cp.danger || cp.day === 60 ? '700' : '600'}">${cp.label}</text>
+        </g>
+      `;
+    }).join('');
+
+    const markerColor = mode === 'winter' ? '#60a5fa' : (mode === 'recover' ? '#10b981' : '#fbbf24');
+    const markerGlyph = mode === 'winter' ? '🛡' : (mode === 'recover' ? '🔋' : '●');
+
+    svg.innerHTML = `
+      <!-- Track background -->
+      <path d="${fullPath}" fill="none" stroke="rgba(255,255,255,0.09)" stroke-width="10" stroke-linecap="round" />
+      <!-- Track progress -->
+      <path d="${fullPath}" fill="none" stroke="${markerColor}" stroke-width="6" stroke-linecap="round"
+            stroke-dasharray="${dashDone} ${totalLen}" />
+      <!-- Checkpoints -->
+      ${cpSvg}
+      <!-- Active animated marker -->
+      <circle class="cp-pulse" cx="${markerX}" cy="${markerY}" r="14" fill="${markerColor}" opacity="0.35" />
+      <circle cx="${markerX}" cy="${markerY}" r="9" fill="${markerColor}" stroke="#0b0f17" stroke-width="2" />
+      ${mode === 'normal'
+        ? `<circle cx="${markerX}" cy="${markerY}" r="3" fill="#0b0f17" />`
+        : `<text x="${markerX}" y="${markerY + 3.5}" text-anchor="middle" font-size="10">${markerGlyph}</text>`
+      }
+    `;
+
+    svg.querySelectorAll('.cp-node').forEach(node => {
+      node.addEventListener('click', () => {
+        haptic('light');
+        openCheckpointModal(Number(node.dataset.day));
+      });
+    });
+  }
+
+  function renderTickTickWidget(sprint, mode) {
+    const listEl = document.getElementById('ticktickList');
+    const badgeEl = document.getElementById('ticktickBadge');
+    if (!listEl) return;
+
+    if (!Array.isArray(sprint.ticktickTasks)) sprint.ticktickTasks = [];
+    // Seed defaults for current mode if no tasks exist for it yet
+    const modeTasks = sprint.ticktickTasks.filter(t => t.mode === mode || !t.mode);
+    if (modeTasks.length === 0) {
+      DEFAULT_TT_BY_MODE[mode].forEach(def => {
+        sprint.ticktickTasks.push({ ...def, id: `${def.id}_${Date.now()}_${Math.random().toString(36).slice(2, 5)}` });
+      });
+      saveState();
+    }
+
+    const visible = sprint.ticktickTasks.filter(t => t.mode === mode || !t.mode);
+    const doneCount = visible.filter(t => t.done).length;
+    badgeEl.textContent = `${doneCount} / ${visible.length}`;
+
+    listEl.innerHTML = '';
+    visible.forEach(task => {
+      const row = document.createElement('div');
+      row.className = 'tt-item' + (task.done ? ' done' : '');
+      row.innerHTML = `
+        <span class="tt-check">${task.done ? '✓' : ''}</span>
+        <span class="tt-text">${escapeHtml(task.title)}</span>
+        <button type="button" class="tt-del" title="Удалить">✕</button>
+      `;
+      row.addEventListener('click', e => {
+        if (e.target.classList.contains('tt-del')) return;
+        task.done = !task.done;
+        saveState();
+        if (task.done) {
+          haptic('light');
+          playChime();
+          showToast('✓ Задача выполнена (TickTick)');
+        }
+        renderTickTickWidget(sprint, mode);
+      });
+      row.querySelector('.tt-del').addEventListener('click', e => {
+        e.stopPropagation();
+        sprint.ticktickTasks = sprint.ticktickTasks.filter(x => x.id !== task.id);
+        saveState();
+        renderTickTickWidget(sprint, mode);
+      });
+      listEl.appendChild(row);
+    });
+  }
+
+  function renderDayModeBar(sprint, mode) {
+    document.querySelectorAll('#dayModeBar .day-mode-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.mode === mode);
+    });
+
+    const banner = document.getElementById('modeStatusBanner');
+    if (mode === 'normal') {
+      banner.hidden = true;
+    } else if (mode === 'winter') {
+      banner.hidden = false;
+      banner.className = 'mode-status-banner';
+      banner.innerHTML = '❄️ <strong>Режим Winterdienst (20–24 ч) — Щит серии включён!</strong> Сегодня тебя никто не штрафует за пропуск съёмки. Серия под защитой, задачи TickTick адаптированы под смену. Вода, тепло и безопасная работа.';
+    } else {
+      banner.hidden = false;
+      banner.className = 'mode-status-banner recover';
+      banner.innerHTML = '🔋 <strong>Режим восстановления после смены (+40 XP).</strong> Выспись, нормально поешь и если будут силы — запиши 1 мысль для Reels. Завтра спокойно вернёшься в полный ритм.';
+    }
+  }
+
+  function openCheckpointModal(day) {
+    const sprint = getSprint();
+    editingCheckpointDay = day;
+    const cp = CHECKPOINTS_DEF.find(c => c.day === day) || CHECKPOINTS_DEF[0];
+
+    document.getElementById('cpModalEyebrow').textContent = `РЫВОК ${sprint.num} · ДЕНЬ ${cp.day}`;
+    document.getElementById('cpModalTitle').textContent = cp.title;
+
+    const doneVideos = sprint.videos.filter(v => v.done).length;
+    const workouts = (sprint.workouts || []).length;
+    const shifts = (sprint.shieldDates || []).length;
+    const weekly = (sprint.weeklyReports || []).length;
+
+    document.getElementById('cpStatsGrid').innerHTML = `
+      <div class="cp-stat"><strong>${doneVideos}/${sprint.targetCount}</strong><span>Reels готово</span></div>
+      <div class="cp-stat"><strong>${workouts}</strong><span>Тренировок</span></div>
+      <div class="cp-stat"><strong>${shifts}</strong><span>Смен со щитом</span></div>
+      <div class="cp-stat"><strong>${weekly}</strong><span>Отчётов недели</span></div>
+    `;
+
+    const saved = (sprint.checkpoints && sprint.checkpoints[cp.day]) || {};
+    document.getElementById('cpDifficulties').value = saved.difficulties || '';
+    document.getElementById('cpChanges').value = saved.changes || '';
+
+    // Render full history feed
+    const feed = document.getElementById('cpHistoryFeed');
+    const items = [...(sprint.historyLog || [])].reverse();
+    // Also include saved checkpoint reflections
+    Object.entries(sprint.checkpoints || {}).forEach(([d, val]) => {
+      if (val.difficulties || val.changes) {
+        items.push({
+          date: `День ${d}`,
+          type: 'note',
+          text: `${val.difficulties ? 'Трудности: ' + val.difficulties : ''}${val.difficulties && val.changes ? ' · ' : ''}${val.changes ? 'Меняю: ' + val.changes : ''}`
+        });
+      }
+    });
+
+    if (items.length === 0) {
+      feed.innerHTML = `<div class="muted small">Пока записей нет — включай режим Winterdienst или сохраняй заметки на точках карты, и здесь соберётся вся история твоего пути!</div>`;
+    } else {
+      feed.innerHTML = items.map(it => {
+        const icon = it.type === 'winter' ? '❄️' : (it.type === 'recover' ? '🔋' : '🗺');
+        return `<div class="history-feed-item ${it.type}"><span>${icon} ${escapeHtml(it.text)}</span><span class="muted">${escapeHtml(it.date)}</span></div>`;
+      }).join('');
+    }
+
+    document.getElementById('checkpointModalBackdrop').hidden = false;
+  }
+
+  function closeCheckpointModal() {
+    document.getElementById('checkpointModalBackdrop').hidden = true;
+    editingCheckpointDay = null;
+  }
+
   /* Render Everything */
   function render() {
     const sprint = getSprint();
+    const mode = getTodayMode(sprint);
+
+    renderDayModeBar(sprint, mode);
 
     // Topbar
     document.querySelectorAll('.sprint-pill').forEach(btn => {
@@ -594,16 +853,23 @@
       pip.className = 'level-pip' + (i <= Math.min(level, 5) ? ' filled' : '');
       pipsEl.appendChild(pip);
     }
-    renderHeroAvatar(level);
+    renderJourneyMap(sprint, sprintDay, mode);
+    renderTickTickWidget(sprint, mode);
 
     // Streak
     const { streak, missedYesterday } = calculateStreak(sprint);
     const streakBox = document.getElementById('streakBox');
-    streakBox.classList.toggle('warning', missedYesterday);
-    document.getElementById('streakCountText').textContent = `Серия: ${streak} дн.`;
-    document.getElementById('streakRuleText').textContent = missedYesterday
-      ? 'Вчера был пропуск — сегодня сделай хотя бы 1 шаг!'
-      : 'Правило: никогда не пропускать 2 дня подряд';
+    const streakIcon = document.getElementById('streakIcon');
+    streakBox.classList.toggle('warning', missedYesterday && mode === 'normal');
+    streakIcon.textContent = mode === 'winter' ? '🛡️' : (mode === 'recover' ? '🔋' : '🔥');
+    document.getElementById('streakCountText').textContent = mode === 'winter'
+      ? `Серия защищена: ${streak} дн.`
+      : `Серия: ${streak} дн.`;
+    document.getElementById('streakRuleText').textContent = mode === 'winter'
+      ? 'Щит Winterdienst активен — 0 штрафов за смену'
+      : (missedYesterday
+          ? 'Вчера был пропуск — сегодня сделай хотя бы 1 шаг!'
+          : 'Правило: никогда не пропускать 2 дня подряд');
 
     document.getElementById('miniMainGoal').textContent = sprint.mainGoal || 'Не задано';
     document.getElementById('miniSideGoal').textContent = sprint.sideGoal || 'Не задано';
@@ -1433,6 +1699,97 @@
     document.getElementById('downloadWeeklyMailBtn').addEventListener('click', () => {
       downloadFile(buildIcsFile(true), '6-months-weekly-review.ics', 'text/calendar;charset=utf-8');
       showToast('Напоминание о воскресном отчёте скачано!');
+    });
+
+    // Day mode switcher (Normal / Winterdienst / Recover)
+    document.querySelectorAll('#dayModeBar .day-mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const sprint = getSprint();
+        const today = isoToday();
+        const newMode = btn.dataset.mode;
+        if (!sprint.dayModes) sprint.dayModes = {};
+        if (!sprint.shieldDates) sprint.shieldDates = [];
+        if (!sprint.recoverDates) sprint.recoverDates = [];
+        if (!sprint.historyLog) sprint.historyLog = [];
+
+        sprint.dayModes[today] = newMode;
+        if (newMode === 'winter' && !sprint.shieldDates.includes(today)) {
+          sprint.shieldDates.push(today);
+          sprint.historyLog.push({ date: formatRuDate(today), type: 'winter', text: 'Смена Winterdienst (20–24 ч) — Щит серии включён' });
+          playChime();
+          showToast('❄️ Щит серии включён (+25 XP) — держись на смене!');
+        } else if (newMode === 'recover' && !sprint.recoverDates.includes(today)) {
+          sprint.recoverDates.push(today);
+          sprint.historyLog.push({ date: formatRuDate(today), type: 'recover', text: 'День восстановления после смены' });
+          playChime();
+          showToast('🔋 Режим восстановления (+40 XP) — береги силы!');
+        } else {
+          haptic('light');
+        }
+        saveState();
+        render();
+      });
+    });
+
+    // Open full history from map button
+    document.getElementById('openHistoryBtn').addEventListener('click', () => {
+      const sprint = getSprint();
+      const sDay = getDayOfSprint(sprint);
+      const cur = sDay.upcoming ? 1 : sDay.day;
+      const nearest = [...CHECKPOINTS_DEF].reverse().find(c => cur >= c.day) || CHECKPOINTS_DEF[0];
+      openCheckpointModal(nearest.day);
+    });
+
+    // Checkpoint modal events
+    document.getElementById('closeCpModalBtn').addEventListener('click', closeCheckpointModal);
+    document.getElementById('closeCpModalBtn2').addEventListener('click', closeCheckpointModal);
+    document.getElementById('checkpointModalBackdrop').addEventListener('click', e => {
+      if (e.target.id === 'checkpointModalBackdrop') closeCheckpointModal();
+    });
+    document.getElementById('saveCpModalBtn').addEventListener('click', () => {
+      if (editingCheckpointDay === null) return;
+      const sprint = getSprint();
+      if (!sprint.checkpoints) sprint.checkpoints = {};
+      sprint.checkpoints[editingCheckpointDay] = {
+        difficulties: document.getElementById('cpDifficulties').value.trim(),
+        changes: document.getElementById('cpChanges').value.trim()
+      };
+      saveState();
+      closeCheckpointModal();
+      render();
+      haptic('success');
+      showToast(`Заметка для этапа «День ${editingCheckpointDay}» сохранена!`);
+    });
+
+    // TickTick quick add & info modal
+    const addTtTask = () => {
+      const input = document.getElementById('ticktickQuickInput');
+      const title = input.value.trim();
+      if (!title) return;
+      const sprint = getSprint();
+      const mode = getTodayMode(sprint);
+      if (!Array.isArray(sprint.ticktickTasks)) sprint.ticktickTasks = [];
+      sprint.ticktickTasks.push({ id: `tt_${Date.now()}`, title, done: false, mode });
+      input.value = '';
+      saveState();
+      haptic('light');
+      renderTickTickWidget(sprint, mode);
+    };
+    document.getElementById('ticktickAddBtn').addEventListener('click', addTtTask);
+    document.getElementById('ticktickQuickInput').addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); addTtTask(); }
+    });
+    document.getElementById('openTicktickInfoBtn').addEventListener('click', () => {
+      document.getElementById('ticktickModalBackdrop').hidden = false;
+    });
+    document.getElementById('closeTtModalBtn').addEventListener('click', () => {
+      document.getElementById('ticktickModalBackdrop').hidden = true;
+    });
+    document.getElementById('closeTtModalBtn2').addEventListener('click', () => {
+      document.getElementById('ticktickModalBackdrop').hidden = true;
+    });
+    document.getElementById('ticktickModalBackdrop').addEventListener('click', e => {
+      if (e.target.id === 'ticktickModalBackdrop') document.getElementById('ticktickModalBackdrop').hidden = true;
     });
 
     // Settings modal

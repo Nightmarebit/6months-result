@@ -52,19 +52,34 @@
       </button>
     </nav>
 
-    <!-- TAB 1: GAME BOARD (Faithful to Screenshot 2) -->
+    <!-- TAB 1: GAME BOARD («Путник» × Карта пути × TickTick × Winterdienst) -->
     <main class="tab-panel active" id="tab-game">
+      <!-- Day Mode Switcher -->
+      <div class="day-mode-bar" id="dayModeBar">
+        <button type="button" class="day-mode-btn active" data-mode="normal">☀️ Обычный день</button>
+        <button type="button" class="day-mode-btn" data-mode="winter">❄️ Winterdienst (20–24 ч)</button>
+        <button type="button" class="day-mode-btn" data-mode="recover">🔋 Восстановление</button>
+      </div>
+
+      <div class="mode-status-banner" id="modeStatusBanner" hidden></div>
+
       <div class="game-grid">
-        <!-- Left Panel: HERO -->
+        <!-- Left Panel: JOURNEY MAP («Путник») -->
         <aside class="card hero-card">
           <div class="card-header-row">
-            <span class="eyebrow">ГЕРОЙ</span>
+            <span class="eyebrow">ПУТНИК · КАРТА ПУТИ</span>
             <span class="rank-badge" id="heroRank">НОВИЧОК</span>
           </div>
 
-          <div class="avatar-stage">
-            <div class="avatar-glow" id="avatarGlow"></div>
-            <svg id="heroAvatarSvg" viewBox="0 0 160 210" class="hero-svg" aria-label="Персонаж героя"></svg>
+          <!-- Interactive Winding Map with Snow & Lantern Shield in Winterdienst mode -->
+          <div class="map-stage" id="mapStage">
+            <div class="map-snow-layer" id="mapSnowLayer" hidden></div>
+            <div class="map-top-meta">
+              <span class="map-pill-day" id="mapCurrentDayPill">День 1 / 60</span>
+              <span class="map-pill-hint">нажми на точку</span>
+            </div>
+            <svg id="journeyMapSvg" viewBox="0 0 260 320" class="journey-svg" aria-label="Интерактивная карта пути 60 дней"></svg>
+            <button type="button" class="btn btn-xs btn-secondary map-history-btn" id="openHistoryBtn">📜 Вся история и выводы</button>
           </div>
 
           <div class="level-block">
@@ -83,12 +98,28 @@
 
           <div class="streak-box" id="streakBox">
             <div class="streak-main">
-              <span class="streak-flame">🔥</span>
+              <span class="streak-flame" id="streakIcon">🔥</span>
               <div>
                 <div class="streak-title" id="streakCountText">Серия: 0 дней</div>
                 <div class="streak-rule" id="streakRuleText">Правило: не пропускать 2 дня подряд</div>
               </div>
             </div>
+          </div>
+
+          <!-- TickTick Synced Tasks Widget (right in «Путник» card!) -->
+          <div class="ticktick-card">
+            <div class="ticktick-header">
+              <span class="ticktick-title">TickTick · сегодня</span>
+              <span class="ticktick-badge" id="ticktickBadge">2 / 3</span>
+            </div>
+            <div class="ticktick-list" id="ticktickList"></div>
+            <div class="ticktick-add-row">
+              <input type="text" id="ticktickQuickInput" placeholder="Добавить задачу..." />
+              <button type="button" class="btn btn-xs btn-gold" id="ticktickAddBtn">+</button>
+            </div>
+            <button type="button" class="ticktick-sync-note" id="openTicktickInfoBtn">
+              ↻ Подключить живой синк с TickTick (/tt в боте)
+            </button>
           </div>
 
           <div class="mini-decisions">
@@ -555,6 +586,70 @@
       <div class="modal-footer">
         <button class="btn btn-secondary" id="nextIdeaBtn">🎲 Другая идея</button>
         <button class="btn btn-gold" id="useIdeaBtn">Вставить в следующий квадратик</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Checkpoint Reflection & Journey History -->
+  <div class="modal-backdrop" id="checkpointModalBackdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="cpModalTitle">
+      <div class="modal-header">
+        <div>
+          <span class="eyebrow" id="cpModalEyebrow">ТОЧКА НА КАРТЕ</span>
+          <h2 class="modal-title" id="cpModalTitle">День 21 — Яма 3-й недели</h2>
+        </div>
+        <button class="icon-btn" id="closeCpModalBtn" aria-label="Закрыть">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="cp-stats-grid" id="cpStatsGrid"></div>
+        <label class="field">
+          🧱 Через какие трудности я прошёл на этом отрезке
+          <textarea id="cpDifficulties" rows="3" placeholder="Например: ночные смены Winterdienst, усталость, страх камеры, залипание в телефоне..."></textarea>
+        </label>
+        <label class="field">
+          🔧 Что нужно поменять на следующем отрезке
+          <textarea id="cpChanges" rows="3" placeholder="Одно-два конкретных решения, которые упростят путь дальше..."></textarea>
+        </label>
+        <div class="divider"></div>
+        <div>
+          <div class="eyebrow" style="margin-bottom:8px;">ХРОНИКА ПУТИ (СМЕНЫ, ВОССТАНОВЛЕНИЕ, РЕФЛЕКСИИ)</div>
+          <div class="history-feed" id="cpHistoryFeed"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" id="closeCpModalBtn2">Закрыть</button>
+        <button class="btn btn-gold" id="saveCpModalBtn">Сохранить заметку этапа</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: TickTick Setup Info -->
+  <div class="modal-backdrop" id="ticktickModalBackdrop" hidden>
+    <div class="modal modal-sm" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <div>
+          <span class="eyebrow">СИНХРОНИЗАЦИЯ</span>
+          <h2 class="modal-title">✅ Подключить TickTick</h2>
+        </div>
+        <button class="icon-btn" id="closeTtModalBtn">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="small" style="line-height:1.55;">
+          Сейчас задачи в блоке <strong>TickTick · сегодня</strong> работают локально и сразу подстраиваются под режимы
+          <strong>Обычный / Winterdienst / Восстановление</strong>.
+        </p>
+        <div class="cal-help-box" style="margin-top:4px;">
+          <strong>Чтобы включить живой двусторонний синк через @aresoulBot:</strong>
+          <ol>
+            <li>Открой <strong>ticktick.com</strong> → аватар → <strong>Settings → Account → API Token</strong>.</li>
+            <li>Скопируй токен и вставь в <code>6-months-game/bot_config.json</code> строчкой:<br/><code>"ticktick_token": "ТВОЙ_ТОКЕН"</code></li>
+            <li>Напиши в боте <strong><code>/tt</code></strong> — задачи будут приходить прямо в Telegram с кнопками закрытия!</li>
+          </ol>
+        </div>
+        <p class="muted small">Безопасность: токен хранится только у тебя на Mac и не попадает в публичный GitHub.</p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-gold" id="closeTtModalBtn2">Понятно!</button>
       </div>
     </div>
   </div>
